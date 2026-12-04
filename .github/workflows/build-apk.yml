@@ -34,16 +34,25 @@ jobs:
             unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extract
             mv /tmp/cmdline-tools-extract/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
             rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-extract
+          else
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_DIR"
           fi
 
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
 
-          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          SDKMANAGER=""
+          if [ -d "$SDK_DIR/cmdline-tools" ]; then
+            SDKMANAGER=$(find -L "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          fi
           if [ -n "$SDKMANAGER" ]; then
-            chmod +x "$SDKMANAGER"
+            [ -x "$SDKMANAGER" ] || chmod +x "$SDKMANAGER"
+            set +o pipefail
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
-            "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+            if [ ! -d "$SDK_DIR/platforms/android-35" ] || [ ! -d "$SDK_DIR/build-tools/35.0.0" ]; then
+              yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+            fi
+            set -o pipefail
           fi
 
           if [ -d "$SDK_DIR/platforms/android-35.0" ] && [ ! -e "$SDK_DIR/platforms/android-35" ]; then
